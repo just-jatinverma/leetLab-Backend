@@ -1,7 +1,8 @@
 import { PrismaClient } from "../generated/prisma/index.js";
+import { constants } from "./constants.js";
 
 const globalForPrisma = globalThis;
 
 export const db = globalForPrisma.prisma || new PrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+if (constants.nodeEnv !== "production") globalForPrisma.prisma = db;
