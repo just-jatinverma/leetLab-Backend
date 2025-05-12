@@ -11,6 +11,6 @@ app.use(express.urlencoded({ extended: true }));
 
 import authRoutes from "./routes/auth.routes.js";
 
-app.use("./api/v1/auth", authRoutes);
+app.use("/api/v1/auth", authRoutes);
 
 export default app;

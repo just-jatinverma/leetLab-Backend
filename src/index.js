@@ -1,5 +1,5 @@
-import app from "./app";
-import { constants } from "./config/constants";
+import app from "./app.js";
+import { constants } from "./config/constants.js";
 
 const port = constants.port || 8080;
 
