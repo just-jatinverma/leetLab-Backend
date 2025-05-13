@@ -1,11 +1,13 @@
-import { asyncHandler } from "../utils/asyncHandler";
-import { apiError } from "../utils/ApiError";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { apiError } from "../utils/apiError.js";
 import jwt from "jsonwebtoken";
 import { db } from "../config/db.js";
 import { constants } from "../config/constants.js";
 
 export const verifyJwt = asyncHandler(async (req, res, next) => {
-  const token = req.cookies.jwt;
+  const token =
+    req.cookies?.accessToken ||
+    req.header("Authorization")?.replace("Bearer ", "");
 
   if (!token) {
     throw new apiError(401, "Unauthorized - No token provided");
