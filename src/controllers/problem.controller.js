@@ -4,7 +4,7 @@ import { apiResponse } from "../utils/apiResponse.js";
 import { db } from "../config/db.js";
 import {
   getJudge0LanguageId,
-  poleBatchResults,
+  pollBatchResults,
   submitBatch,
 } from "../utils/judge0.js";
 
@@ -36,25 +36,25 @@ const createProblem = asyncHandler(async (req, res) => {
     }));
 
     const submissionResult = await submitBatch(submissions);
-    const tokens = submissionResult.map((r) => r.token);
 
-    const results = await poleBatchResults(tokens);
+    const tokens = submissionResult.map((res) => res.token);
+
+    const results = await pollBatchResults(tokens);
 
     for (let i = 0; i < results.length; i++) {
-      const res = results[i];
+      const result = results[i];
+      console.log("result-------", res);
 
-      if (res.status.id !== 3) {
+      if (result.status.id !== 3) {
         throw new apiError(
           400,
-          `Reference solution failed for language ${language} on testcase ${
-            i + 1
-          }: Status - ${res.status.description}`
+          `Testcase ${i + 1} failed for language ${language}`
         );
       }
     }
   }
 
-  const newProblem = await db.create({
+  const newProblem = await db.problem.create({
     data: {
       title,
       description,

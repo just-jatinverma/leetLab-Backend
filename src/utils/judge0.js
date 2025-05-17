@@ -1,5 +1,5 @@
 import axios from "axios";
-import { constants } from "../config/constants";
+import { constants } from "../config/constants.js";
 
 export const getJudge0LanguageId = (language) => {
   const languageMap = {
@@ -13,7 +13,7 @@ export const getJudge0LanguageId = (language) => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const poleBatchResults = async (tokens) => {
+export const pollBatchResults = async (tokens) => {
   while (true) {
     const { data } = await axios.get(
       `${constants.judge0ApiUrl}/submissions/batch`,
@@ -41,11 +41,13 @@ export const poleBatchResults = async (tokens) => {
 
 export const submitBatch = async (submissions) => {
   const { data } = await axios.post(
-    `${constants.judge0ApiUrl}/submissions/batch?base64_encoded=false`,
-    { submissions }
+    `${constants.JUDGE0_API_URL}/submissions/batch?base64_encoded=false`,
+    {
+      submissions,
+    }
   );
 
-  return data;
+  console.log("Submission Results: ", data);
+
+  return data; // [{token} , {token} , {token}]
 };
-
-
