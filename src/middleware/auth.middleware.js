@@ -58,4 +58,6 @@ export const checkAdmin = asyncHandler(async (req, res, next) => {
   if (!user || user.role !== "ADMIN") {
     throw new apiError(403, "Access denied - Admins only");
   }
+
+  next();
 });
