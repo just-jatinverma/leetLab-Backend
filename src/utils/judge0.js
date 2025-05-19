@@ -8,22 +8,30 @@ export const getJudge0LanguageId = (language) => {
     JAVASCRIPT: 63,
   };
 
-  return languageMap[language.toUpperCase()];
+  return languageMap[language.toUpperCase()] || null;
 };
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms) => {
+  return new Promise((resolver) => setTimeout(resolver, ms));
+};
 
 export const pollBatchResults = async (tokens) => {
   while (true) {
-    const { data } = await axios.get(
-      `${constants.judge0ApiUrl}/submissions/batch`,
-      {
-        params: {
-          tokens: tokens.join(","),
-          base64_encoded: false,
-        },
-      }
-    );
+    const options = {
+      method: "GET",
+      url: `${constants.judge0ApiUrl}/submissions/batch`,
+      params: {
+        tokens: tokens.join(","),
+        base64_encoded: false,
+        fields: "*",
+      },
+      headers: {
+        "x-rapidapi-key": constants.rapidApiKey,
+        "x-rapidapi-host": constants.rapidApiHost,
+      },
+    };
+
+    const { data } = await axios.request(options);
 
     const results = data.submissions;
 
@@ -31,23 +39,29 @@ export const pollBatchResults = async (tokens) => {
       (r) => r.status.id !== 1 && r.status.id !== 2
     );
 
-    if (isAllDone) {
-      return results;
-    }
-
+    if (isAllDone) return results;
     await sleep(1000);
   }
 };
 
 export const submitBatch = async (submissions) => {
-  const { data } = await axios.post(
-    `${constants.JUDGE0_API_URL}/submissions/batch?base64_encoded=false`,
-    {
-      submissions,
-    }
-  );
+  const options = {
+    method: "POST",
+    url: `${constants.judge0ApiUrl}/submissions/batch`,
+    params: {
+      base64_encoded: "false",
+    },
+    headers: {
+      "x-rapidapi-key": constants.rapidApiKey,
+      "x-rapidapi-host": constants.rapidApiHost,
+      "Content-Type": "application/json",
+    },
+    data: { submissions },
+  };
 
-  console.log("Submission Results: ", data);
+  const { data } = await axios.request(options);
 
-  return data; // [{token} , {token} , {token}]
+  console.log("📤 Judge0 Submission Response:", data);
+
+  return data;
 };

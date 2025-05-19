@@ -8,6 +8,43 @@ import {
   submitBatch,
 } from "../utils/judge0.js";
 
+const checkReferenceSolution = async (referenceSolutions, testcases) => {
+  for (const [language, solutionCode] of Object.entries(referenceSolutions)) {
+    const languageId = getJudge0LanguageId(language);
+
+    if (!languageId) {
+    }
+
+    const submissions = testcases.map(({ input, output }) => {
+      return {
+        source_code: solutionCode,
+        language_id: languageId,
+        stdin: input,
+        expected_output: output,
+      };
+    });
+
+    const submissionResults = await submitBatch(submissions);
+
+    const tokens = submissionResults.map((res) => res.token);
+
+    const results = await pollBatchResults(tokens);
+
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+
+      if (result.status.id !== 3) {
+        throw new apiError(
+          400,
+          `Testcase ${i + 1} failed for language ${language}`
+        );
+      }
+    }
+
+    return tokens;
+  }
+};
+
 const createProblem = asyncHandler(async (req, res) => {
   const {
     title,
@@ -21,38 +58,9 @@ const createProblem = asyncHandler(async (req, res) => {
     referenceSolutions,
   } = req.body;
 
-  for (const [language, solutionCode] of Object.entries(referenceSolutions)) {
-    const languageId = getJudge0LanguageId(language);
+  console.log("reached to create problem");
 
-    if (!languageId) {
-      throw new apiError(400, `Language ${language} is not supported`);
-    }
-
-    const submissions = testcases.map(({ input, output }) => ({
-      source_code: solutionCode,
-      language_id: languageId,
-      stdin: input,
-      expected_output: output,
-    }));
-
-    const submissionResult = await submitBatch(submissions);
-
-    const tokens = submissionResult.map((res) => res.token);
-
-    const results = await pollBatchResults(tokens);
-
-    for (let i = 0; i < results.length; i++) {
-      const result = results[i];
-      console.log("result-------", res);
-
-      if (result.status.id !== 3) {
-        throw new apiError(
-          400,
-          `Testcase ${i + 1} failed for language ${language}`
-        );
-      }
-    }
-  }
+  await checkReferenceSolution(referenceSolutions, testcases);
 
   const newProblem = await db.problem.create({
     data: {
@@ -71,7 +79,7 @@ const createProblem = asyncHandler(async (req, res) => {
 
   return res
     .status(201)
-    .json(new apiResponse(201, newProblem, "Problem Created Successfully"));
+    .json(new apiResponse(201, newProblem, "New problem is created"));
 });
 
 const deleteProblem = asyncHandler(async (req, res) => {});
