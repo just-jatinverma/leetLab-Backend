@@ -58,8 +58,6 @@ const createProblem = asyncHandler(async (req, res) => {
     referenceSolutions,
   } = req.body;
 
-  console.log("reached to create problem");
-
   await checkReferenceSolution(referenceSolutions, testcases);
 
   const newProblem = await db.problem.create({
@@ -82,7 +80,19 @@ const createProblem = asyncHandler(async (req, res) => {
     .json(new apiResponse(201, newProblem, "New problem is created"));
 });
 
-const deleteProblem = asyncHandler(async (req, res) => {});
+const deleteProblem = asyncHandler(async (req, res) => {
+  const { problemId } = req.params;
+
+  const problem = await db.problem.findUnique({ where: { id: problemId } });
+
+  if (!problem) {
+    throw new apiError(404, "No problem found");
+  }
+
+  await db.problem.delete({ where: { id: problemId } });
+
+  return res.status(200).json(new apiResponse(200, {}, "success "));
+});
 
 const getAllProblems = asyncHandler(async (req, res) => {
   const problem = await db.problem.findMany();
@@ -108,7 +118,49 @@ const getProblemById = asyncHandler(async (req, res) => {
   return res.status(200).json(new apiResponse(200, problem, "success "));
 });
 
-const updateProblem = asyncHandler(async (req, res) => {});
+const updateProblem = asyncHandler(async (req, res) => {
+  const { problemId } = req.params;
+
+  const problem = await db.problem.findUnique({ where: { id: problemId } });
+
+  if (!problem) {
+    throw new apiError(404, "No problem found");
+  }
+
+  const {
+    title,
+    description,
+    difficulty,
+    tags,
+    examples,
+    constraints,
+    testcases,
+    codeSnippets,
+    referenceSolutions,
+  } = req.body;
+
+  await checkReferenceSolution(referenceSolutions, testcases);
+
+  const newProblem = await db.problem.update({
+    where: { id: problemId },
+    data: {
+      title,
+      description,
+      difficulty,
+      tags,
+      examples,
+      constraints,
+      testcases,
+      codeSnippets,
+      referenceSolutions,
+      userId: req.user.id,
+    },
+  });
+
+  return res
+    .status(201)
+    .json(new apiResponse(201, newProblem, "New problem is updated"));
+});
 
 export {
   createProblem,
