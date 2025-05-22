@@ -104,7 +104,16 @@ const getAllProblems = asyncHandler(async (req, res) => {
   return res.status(200).json(new apiResponse(200, problem, "success "));
 });
 
-const getAllProblemsSolvedByUser = asyncHandler(async (req, res) => {});
+const getAllProblemsSolvedByUser = asyncHandler(async (req, res) => {
+  const id = req.user.id;
+
+  const problem = await db.user.findMany({
+    where: { id },
+    include: { ProblemSolved: true },
+  });
+
+  return res.status(200).json(new apiResponse(200, problem, "success"));
+});
 
 const getProblemById = asyncHandler(async (req, res) => {
   const { problemId } = req.params;
