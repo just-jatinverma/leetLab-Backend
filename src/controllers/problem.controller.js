@@ -86,18 +86,24 @@ const deleteProblem = asyncHandler(async (req, res) => {
 });
 
 const getAllProblems = asyncHandler(async (req, res) => {
-  const problem = await db.problem.findMany();
+  const problems = await db.problem.findMany({
+    include: {
+      solvedBy: {
+        where: {
+          userId: req.user.id,
+        },
+      },
+    },
+  });
 
-  if (!problem) {
+  if (!problems) {
     throw new apiError(404, 'No problems found');
   }
 
-  return res.status(200).json(new apiResponse(200, problem, 'success '));
+  return res.status(200).json(new apiResponse(200, problems, 'success '));
 });
 
 const getAllProblemsSolvedByUser = asyncHandler(async (req, res) => {
-  const id = req.user.id;
-
   const problems = await db.user.findMany({
     where: {
       solvedBy: {
