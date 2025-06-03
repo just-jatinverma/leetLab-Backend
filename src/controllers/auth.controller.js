@@ -1,23 +1,23 @@
-import { asyncHandler } from "../utils/asyncHandler.js";
-import { apiError } from "../utils/apiError.js";
-import { apiResponse } from "../utils/apiResponse.js";
-import { db } from "../config/db.js";
-import bcrypt from "bcryptjs";
-import { UserRole } from "../generated/prisma/index.js";
-import jwt from "jsonwebtoken";
-import { constants } from "../config/constants.js";
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { apiError } from '../utils/apiError.js';
+import { apiResponse } from '../utils/apiResponse.js';
+import { db } from '../config/db.js';
+import bcrypt from 'bcryptjs';
+import { UserRole } from '../generated/prisma/index.js';
+import jwt from 'jsonwebtoken';
+import { constants } from '../config/constants.js';
 
 const register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
 
   if (!name?.trim() || !email?.trim() || !password?.trim()) {
-    throw new apiError(400, "All details are required");
+    throw new apiError(400, 'All details are required');
   }
 
   const existingUser = await db.user.findUnique({ where: { email } });
 
   if (existingUser) {
-    throw new apiError(400, "User already exists");
+    throw new apiError(400, 'User already exists');
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
@@ -28,7 +28,7 @@ const register = asyncHandler(async (req, res) => {
       email: email.trim(),
       password: hashedPassword,
       role: UserRole.USER,
-      refreshToken: "",
+      refreshToken: '',
     },
     select: {
       id: true,
@@ -38,14 +38,14 @@ const register = asyncHandler(async (req, res) => {
     },
   });
 
-  return res.status(201).json(new apiResponse(201, user, "success"));
+  return res.status(201).json(new apiResponse(201, user, 'success'));
 });
 
 const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
   if (!email?.trim() || !password?.trim()) {
-    throw new apiError(400, "Email and password are required");
+    throw new apiError(400, 'Email and password are required');
   }
 
   const user = await db.user.findUnique({
@@ -61,13 +61,13 @@ const login = asyncHandler(async (req, res) => {
   });
 
   if (!user) {
-    throw new apiError(404, "User not found");
+    throw new apiError(404, 'User not found');
   }
 
   const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
   if (!isPasswordCorrect) {
-    throw new apiError(401, "Invalid credentials");
+    throw new apiError(401, 'Invalid credentials');
   }
 
   const accessToken = jwt.sign(
@@ -77,7 +77,7 @@ const login = asyncHandler(async (req, res) => {
     },
     constants.accessTokenSecret,
     {
-      expiresIn: "15m",
+      expiresIn: '45m',
     }
   );
 
@@ -87,7 +87,7 @@ const login = asyncHandler(async (req, res) => {
     },
     constants.refreshTokenSecret,
     {
-      expiresIn: "1d",
+      expiresIn: '1d',
     }
   );
 
@@ -97,37 +97,35 @@ const login = asyncHandler(async (req, res) => {
 
   const options = {
     httpOnly: true,
-    secure: constants.nodeEnv !== "development",
+    secure: constants.nodeEnv !== 'development',
   };
 
   return res
     .status(200)
-    .cookie("accessToken", accessToken, options)
-    .cookie("refreshToken", refreshToken, options)
-    .json(new apiResponse(200, cleanUser, "User Logged in successfully"));
+    .cookie('accessToken', accessToken, options)
+    .cookie('refreshToken', refreshToken, options)
+    .json(new apiResponse(200, cleanUser, 'User Logged in successfully'));
 });
 
 const logout = asyncHandler(async (req, res) => {
   const userId = req.user.id;
 
-  await db.user.update({ where: { id: userId }, data: { refreshToken: "" } });
+  await db.user.update({ where: { id: userId }, data: { refreshToken: '' } });
 
   const options = {
     httpOnly: true,
-    secure: constants.nodeEnv !== "development",
+    secure: constants.nodeEnv !== 'development',
   };
 
   return res
     .status(200)
-    .clearCookie("accessToken", options)
-    .clearCookie("refreshToken", options)
-    .json(new apiResponse(200, {}, "User successfully logged out"));
+    .clearCookie('accessToken', options)
+    .clearCookie('refreshToken', options)
+    .json(new apiResponse(200, {}, 'User successfully logged out'));
 });
 
 const getProfile = asyncHandler(async (req, res) => {
-  return res
-    .status(200)
-    .json(new apiResponse(200, req.user, "User authenticated successfully"));
+  return res.status(200).json(new apiResponse(200, req.user, 'User authenticated successfully'));
 });
 
 export { register, login, logout, getProfile };
