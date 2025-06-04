@@ -16,7 +16,7 @@ const getAllSubmission = asyncHandler(async (req, res) => {
 });
 const getSubmissionsForProblem = asyncHandler(async (req, res) => {
   const userId = req.user.id;
-  const problemId = req.params;
+  const { problemId } = req.params;
 
   const submission = await db.submission.findMany({ where: { userId, problemId } });
 
@@ -27,7 +27,7 @@ const getSubmissionsForProblem = asyncHandler(async (req, res) => {
   return res.status(200).json(200, submission, 'success');
 });
 const getAllTheSubmissionsForProblem = asyncHandler(async (req, res) => {
-  const problemId = req.params;
+  const { problemId } = req.params;
 
   const submission = await db.submission.findMany({ where: { problemId } });
 

@@ -72,15 +72,15 @@ const createProblem = asyncHandler(async (req, res) => {
 });
 
 const deleteProblem = asyncHandler(async (req, res) => {
-  const { problemId } = req.params;
+  const { id } = req.params;
 
-  const problem = await db.problem.findUnique({ where: { id: problemId } });
+  const problem = await db.problem.findUnique({ where: { id: id } });
 
   if (!problem) {
     throw new apiError(404, 'No problem found');
   }
 
-  await db.problem.delete({ where: { id: problemId } });
+  await db.problem.delete({ where: { id: id } });
 
   return res.status(200).json(new apiResponse(200, {}, 'success '));
 });
@@ -125,9 +125,9 @@ const getAllProblemsSolvedByUser = asyncHandler(async (req, res) => {
 });
 
 const getProblemById = asyncHandler(async (req, res) => {
-  const { problemId } = req.params;
+  const { id } = req.params;
 
-  const problem = await db.problem.findUnique({ where: { id: problemId } });
+  const problem = await db.problem.findUnique({ where: { id } });
 
   if (!problem) {
     throw new apiError(404, 'No problem found');
@@ -137,9 +137,9 @@ const getProblemById = asyncHandler(async (req, res) => {
 });
 
 const updateProblem = asyncHandler(async (req, res) => {
-  const { problemId } = req.params;
+  const { id } = req.params;
 
-  const problem = await db.problem.findUnique({ where: { id: problemId } });
+  const problem = await db.problem.findUnique({ where: { id } });
 
   if (!problem) {
     throw new apiError(404, 'No problem found');
@@ -160,7 +160,7 @@ const updateProblem = asyncHandler(async (req, res) => {
   await checkReferenceSolution(referenceSolutions, testcases);
 
   const newProblem = await db.problem.update({
-    where: { id: problemId },
+    where: { id },
     data: {
       title,
       description,
