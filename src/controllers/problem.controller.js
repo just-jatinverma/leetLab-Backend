@@ -106,14 +106,14 @@ const getAllProblems = asyncHandler(async (req, res) => {
 const getAllProblemsSolvedByUser = asyncHandler(async (req, res) => {
   const problems = await db.user.findMany({
     where: {
-      solvedBy: {
+      problemsSolved: {
         some: {
           userId: req.user.id,
         },
       },
     },
     include: {
-      solvedBy: {
+      problemsSolved: {
         where: {
           userId: req.user.id,
         },
