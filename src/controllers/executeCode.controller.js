@@ -1,102 +1,148 @@
-import { asyncHandler } from '../utils/asyncHandler.js';
-import { apiError } from '../utils/apiError.js';
-import { apiResponse } from '../utils/apiResponse.js';
 import { db } from '../config/db.js';
 import { pollBatchResults, submitBatch, getLanguageName } from '../utils/judge0.js';
 
-export const executeCode = asyncHandler(async (req, res) => {
-  const { source_code, language_id, stdin, expected_outputs, problemId } = req.body;
-  const userId = req.user.id;
+export const executeCode = async (req, res) => {
+  try {
+    const { source_code, language_id, stdin, expected_outputs, problemId } = req.body;
 
-  // 🔍 Validate input early
-  if (
-    !Array.isArray(stdin) ||
-    stdin.length === 0 ||
-    !Array.isArray(expected_outputs) ||
-    expected_outputs.length !== stdin.length
-  ) {
-    throw new apiError(400, 'Invalid or missing test cases');
-  }
+    const userId = req.user.id;
 
-  // 🧩 Prepare batch submissions
-  const submissions = stdin.map((input) => ({
-    source_code,
-    language_id,
-    stdin: input,
-  }));
+    // Validate test cases
 
-  // 🚀 Submit all code test cases in batch
-  const submitResponse = await submitBatch(submissions);
-  const tokens = submitResponse.map(({ token }) => token);
+    if (
+      !Array.isArray(stdin) ||
+      stdin.length === 0 ||
+      !Array.isArray(expected_outputs) ||
+      expected_outputs.length !== stdin.length
+    ) {
+      return res.status(400).json({ error: 'Invalid or Missing test cases' });
+    }
 
-  // ⏳ Poll until results are ready
-  const results = await pollBatchResults(tokens);
+    // 2. Prepare each test cases for judge0 batch submission
+    const submissions = stdin.map((input) => ({
+      source_code,
+      language_id,
+      stdin: input,
+    }));
 
-  // 🧮 Process results efficiently
-  let allPassed = true;
-  const detailedResults = results.map((result, i) => {
-    const stdout = result.stdout?.trim() || '';
-    const expected = expected_outputs[i]?.trim() || '';
-    const passed = stdout === expected;
-    if (!passed) allPassed = false;
+    // 3. Send batch of submissions to judge0
+    const submitResponse = await submitBatch(submissions);
 
-    return {
-      testCase: i + 1,
-      passed,
-      stdout,
-      expected,
-      stderr: result.stderr || null,
-      compileOutput: result.compile_output || null,
-      status: result.status?.description || 'Unknown',
-      memory: result.memory ? `${result.memory} KB` : null,
-      time: result.time ? `${result.time} s` : null,
-    };
-  });
+    const tokens = submitResponse.map((res) => res.token);
 
-  // 🎯 Prepare reusable field extractors
-  const extract = (key) => detailedResults.map((r) => r[key]);
-  const hasAny = (key) => detailedResults.some((r) => r[key]);
+    // 4. Poll judge0 for results of all submitted test cases
+    const results = await pollBatchResults(tokens);
 
-  // 💾 Save submission summary
-  const submission = await db.submission.create({
-    data: {
-      userId,
-      problemId,
-      sourceCode: source_code,
-      language: getLanguageName(language_id),
-      stdin: stdin.join('\n'),
-      stdout: JSON.stringify(extract('stdout')),
-      stderr: hasAny('stderr') ? JSON.stringify(extract('stderr')) : null,
-      compileOutput: hasAny('compileOutput') ? JSON.stringify(extract('compileOutput')) : null,
-      status: allPassed ? 'Accepted' : 'Wrong Answer',
-      memory: hasAny('memory') ? JSON.stringify(extract('memory')) : null,
-      time: hasAny('time') ? JSON.stringify(extract('time')) : null,
-    },
-  });
+    console.log('Result-------------');
+    console.log(results);
 
-  // 🏆 Upsert solved problem only if all passed
-  if (allPassed) {
-    await db.problemSolved.upsert({
-      where: { userId_problemId: { userId, problemId } },
-      update: {},
-      create: { userId, problemId },
+    //  Analyze test case results
+    let allPassed = true;
+    const detailedResults = results.map((result, i) => {
+      const stdout = result.stdout?.trim();
+      const expected_output = expected_outputs[i]?.trim();
+      const passed = stdout === expected_output;
+
+      if (!passed) allPassed = false;
+
+      return {
+        testCase: i + 1,
+        passed,
+        stdout,
+        expected: expected_output,
+        stderr: result.stderr || null,
+        compile_output: result.compile_output || null,
+        status: result.status.description,
+        memory: result.memory ? `${result.memory} KB` : undefined,
+        time: result.time ? `${result.time} s` : undefined,
+      };
+
+      // console.log(`Testcase #${i+1}`);
+      // console.log(`Input for testcase #${i+1}: ${stdin[i]}`)
+      // console.log(`Expected Output for testcase #${i+1}: ${expected_output}`)
+      // console.log(`Actual output for testcase #${i+1}: ${stdout}`)
+
+      // console.log(`Matched testcase #${i+1}: ${passed}`)
     });
-  }
 
-  // 🧱 Bulk insert test case results
-  await db.testCaseResult.createMany({
-    data: detailedResults.map((r) => ({
+    console.log(detailedResults);
+
+    // store submission summary
+    const submission = await db.submission.create({
+      data: {
+        userId,
+        problemId,
+        sourceCode: source_code,
+        language: getLanguageName(language_id),
+        stdin: stdin.join('\n'),
+        stdout: JSON.stringify(detailedResults.map((r) => r.stdout)),
+        stderr: detailedResults.some((r) => r.stderr)
+          ? JSON.stringify(detailedResults.map((r) => r.stderr))
+          : null,
+        compileOutput: detailedResults.some((r) => r.compile_output)
+          ? JSON.stringify(detailedResults.map((r) => r.compile_output))
+          : null,
+        status: allPassed ? 'Accepted' : 'Wrong Answer',
+        memory: detailedResults.some((r) => r.memory)
+          ? JSON.stringify(detailedResults.map((r) => r.memory))
+          : null,
+        time: detailedResults.some((r) => r.time)
+          ? JSON.stringify(detailedResults.map((r) => r.time))
+          : null,
+      },
+    });
+
+    // If All passed = true mark problem as solved for the current user
+    if (allPassed) {
+      await db.problemSolved.upsert({
+        where: {
+          userId_problemId: {
+            userId,
+            problemId,
+          },
+        },
+        update: {},
+        create: {
+          userId,
+          problemId,
+        },
+      });
+    }
+    // 8. Save individual test case results  using detailedResult
+
+    const testCaseResults = detailedResults.map((result) => ({
       submissionId: submission.id,
-      ...r,
-    })),
-  });
+      testCase: result.testCase,
+      passed: result.passed,
+      stdout: result.stdout,
+      expected: result.expected,
+      stderr: result.stderr,
+      compileOutput: result.compile_output,
+      status: result.status,
+      memory: result.memory,
+      time: result.time,
+    }));
 
-  // 🔄 Fetch submission with relations for response
-  const submissionWithTestCases = await db.submission.findUnique({
-    where: { id: submission.id },
-    include: { testCases: true },
-  });
+    await db.testCaseResult.createMany({
+      data: testCaseResults,
+    });
 
-  // 📤 Send response
-  res.status(200).json(new apiResponse(200, submissionWithTestCases, 'Success'));
-});
+    const submissionWithTestCase = await db.submission.findUnique({
+      where: {
+        id: submission.id,
+      },
+      include: {
+        testCases: true,
+      },
+    });
+    //
+    res.status(200).json({
+      success: true,
+      message: 'Code Executed! Successfully!',
+      submission: submissionWithTestCase,
+    });
+  } catch (error) {
+    console.error('Error executing code:', error.message);
+    res.status(500).json({ error: 'Failed to execute code' });
+  }
+};
