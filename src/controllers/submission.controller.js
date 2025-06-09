@@ -1,41 +1,64 @@
-import { asyncHandler } from '../utils/asyncHandler.js';
-import { apiError } from '../utils/apiError.js';
-import { apiResponse } from '../utils/apiResponse.js';
 import { db } from '../config/db.js';
 
-const getAllSubmission = asyncHandler(async (req, res) => {
-  const userId = req.user.id;
+export const getAllSubmission = async (req, res) => {
+  try {
+    const userId = req.user.id;
 
-  const submissions = await db.submission.findMany({ where: { userId } });
+    const submissions = await db.submission.findMany({
+      where: {
+        userId: userId,
+      },
+    });
 
-  if (!submissions || submissions.length === 0) {
-    throw new apiError(404, 'No submissions found');
+    res.status(200).json({
+      success: true,
+      message: 'Submissions fetched successfully',
+      submissions,
+    });
+  } catch (error) {
+    console.error('Fetch Submissions Error:', error);
+    res.status(500).json({ error: 'Failed to fetch submissions' });
   }
+};
 
-  return res.status(200).json(new apiResponse(200, submissions, 'success'));
-});
-const getSubmissionsForProblem = asyncHandler(async (req, res) => {
-  const userId = req.user.id;
-  const { problemId } = req.params;
+export const getSubmissionsForProblem = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const problemId = req.params.problemId;
+    const submissions = await db.submission.findMany({
+      where: {
+        userId: userId,
+        problemId: problemId,
+      },
+    });
 
-  const submission = await db.submission.findMany({ where: { userId, problemId } });
-
-  if (!submission) {
-    throw new apiError(404, 'found nothing');
+    res.status(200).json({
+      success: true,
+      message: 'Submission fetched successfully',
+      submissions,
+    });
+  } catch (error) {
+    console.error('Fetch Submissions Error:', error);
+    res.status(500).json({ error: 'Failed to fetch submissions' });
   }
+};
 
-  return res.status(200).json(new apiResponse(200, submission, 'success'));
-});
-const getAllTheSubmissionsForProblem = asyncHandler(async (req, res) => {
-  const { problemId } = req.params;
+export const getAllTheSubmissionsForProblem = async (req, res) => {
+  try {
+    const problemId = req.params.problemId;
+    const submission = await db.submission.count({
+      where: {
+        problemId: problemId,
+      },
+    });
 
-  const submission = await db.submission.findMany({ where: { problemId } });
-
-  if (!submission) {
-    throw new apiError(404, 'found nothing');
+    res.status(200).json({
+      success: true,
+      message: 'Submissions Fetched successfully',
+      count: submission,
+    });
+  } catch (error) {
+    console.error('Fetch Submissions Error:', error);
+    res.status(500).json({ error: 'Failed to fetch submissions' });
   }
-
-  return res.status(200).json(new apiResponse(200, submission, 'success'));
-});
-
-export { getAllSubmission, getSubmissionsForProblem, getAllTheSubmissionsForProblem };
+};
